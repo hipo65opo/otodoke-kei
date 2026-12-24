@@ -47,6 +47,10 @@ button[aria-pressed=true]{border-color:#ff8fab}
 .pickrow{flex-wrap:nowrap}
 select{font:inherit;font-size:14px;font-weight:700;color:inherit;min-width:0;flex:1;height:42px;border:0;border-radius:14px;background:#fff;padding:0 8px;box-shadow:0 2px 6px #0002}
 .pickrow button{font-size:14px;white-space:nowrap}
+#ask{position:fixed;inset:0;z-index:5;background:#2b203080;display:flex;align-items:center;justify-content:center;padding:20px}
+#ask>div{background:#fffaf4;border-radius:22px;padding:22px 20px 12px;max-width:340px;text-align:center;box-shadow:0 8px 30px #0004}
+#ask b{font-size:19px}#ask p{margin:10px 0 4px;line-height:1.7;font-size:14px}#ask button{min-height:44px;padding:8px 16px}
+#askyes{background:#e8394f;color:#fff}
 #ed{position:fixed;inset:0;cursor:pointer}
 #cap{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:min(560px,calc(100% - 28px));min-height:104px;background:#fffaf4f2;border-radius:22px;padding:16px 18px 12px;text-align:center;display:flex;flex-direction:column;justify-content:center;gap:6px;box-shadow:0 6px 24px #0003}
 #cap p{font-size:16px;font-weight:700;line-height:1.75;margin:0;animation:capin .5s}
@@ -61,7 +65,10 @@ select{font:inherit;font-size:14px;font-weight:700;color:inherit;min-width:0;fle
 <div id="boss" hidden><span id="bname"></span><div><i id="bhp"></i></div></div><div id="banner"></div><div id="msg"></div>
 <button id="mute"></button><button id="bgm"></button>
 <div id="pad" hidden><div id="slide" aria-hidden="true"><span>◀　　▶</span><i id="knob"></i></div><div><button id="J" aria-label="ジャンプ">跳</button><button id="B" aria-label="ブレーキ">止</button><button id="A" aria-label="アクセル">進</button></div></div>
-<div id="rp" hidden><span id="rec">REPLAY</span><button id="rreset" aria-label="リプレイを最初から">RESET</button><button id="rcam"></button><button id="rspd"></button><button id="rloop"></button><button id="rend">終わる</button></div>
+<div id="rp" hidden><span id="rec">REPLAY</span><button id="rreset" aria-label="すべてリセット">RESET</button><button id="rcam"></button><button id="rspd"></button><button id="rloop"></button><button id="rend">終わる</button></div>
+<div id="ask" role="dialog" aria-modal="true" aria-labelledby="askt" hidden><div><b id="askt">ぜんぶリセットする？</b>
+<p>ベストスコア、見たエンディング、リプレイが消えて、最初の画面に戻ります。元には戻せません。</p>
+<div class="row"><button id="askno">やめる</button><button id="askyes">リセットする</button></div></div></div>
 <div id="ed" hidden><div id="cap"><p id="ctext"></p><small id="chint">タップで次へ</small></div><button id="cskip">とばす</button></div>
 <div id="panel"><div class="card">
 <h1>おとどけ軽！</h1>
@@ -72,7 +79,7 @@ select{font:inherit;font-size:14px;font-weight:700;color:inherit;min-width:0;fle
 <div class="row" id="stages"></div>
 <p id="sinfo"></p>
 <div class="row" id="ends" hidden></div>
-<div class="row"><button id="go">出発！</button><button id="bossgo">ボスだけ</button><button id="replay" hidden>リプレイ</button><button id="again" hidden aria-label="いまのステージを最初からやり直す">RESET</button></div>
+<div class="row"><button id="go">出発！</button><button id="bossgo">ボスだけ</button><button id="replay" hidden>リプレイ</button><button id="again" hidden aria-label="すべてリセット">RESET</button></div>
 
 <p>キー: ← → 左右、↑ 加速、↓ ブレーキ、スペース ジャンプ<br>スマホ: 左下のスライダーと右下のボタン</p>
 </div></div>
@@ -505,14 +512,26 @@ function start(from=0,fresh=false,prac=false){
 }
 let toEnding=0;
 function menu(){endsRow(); // stage buttons; choosing one drops any half-finished run
- $('stages').replaceChildren(...STAGES.map((g,i)=>{const b=document.createElement('button');b.textContent=(i+1)+(bestOf(i)?'★':'');b.ariaLabel=`ステージ${i+1} ${g.name}`;b.setAttribute('aria-pressed',i===picked);b.onclick=()=>{picked=i;resume=null;$('again').hidden=true;$('go').textContent='出発！';menu()};return b}));
+ $('stages').replaceChildren(...STAGES.map((g,i)=>{const b=document.createElement('button');b.textContent=(i+1)+(bestOf(i)?'★':'');b.ariaLabel=`ステージ${i+1} ${g.name}`;b.setAttribute('aria-pressed',i===picked);b.onclick=()=>{picked=i;resume=null;$('go').textContent='出発！';menu()};return b}));
  $('sinfo').innerHTML=`ステージ${picked+1}：${STAGES[picked].name}<br>ボス：${ZONES[STAGES[picked].z1].name}　難しさ ${'●'.repeat(picked+1)}${'○'.repeat(4-picked)}`;
 }
 addEventListener('pointerdown',()=>audio(),{once:true});
 $('go').onclick=()=>resume===null?start(STAGES[picked].z0,true):start(resume);
-// RESET: the stage just played once more from its start, whether it was cleared or lost (boss practice: the boss again)
-let played=0;
-$('again').onclick=()=>{resume=null;picked=played;$('go').textContent='出発！';menu();start(practice?STAGES[played].z1:STAGES[played].z0,true,practice)};
+// RESET (result screen and replay bar): after a confirmation, everything goes back to a first visit,
+// saved scores and endings included. The sound switches stay: they are settings, not progress.
+const TITLE=[document.querySelector('h1').textContent,$('intro').innerHTML];
+function resetAll(){
+ if(rp)replayEnd();
+ try{STAGES.forEach((_,i)=>localStorage.removeItem('otodoke-stage-'+(i+1)));ENDS.forEach((_,i)=>localStorage.removeItem('otodoke-end-'+i))}catch{}
+ carI=cargoI=picked=0;resume=null;paint();
+ start(0,true);state='title';segs=[];rec=null;got=t=retries=0; // start() rebuilds the first stage; the title then waits in front of it
+ choices();menu();hud();$('hud').hidden=$('pad').hidden=$('replay').hidden=$('again').hidden=true;$('panel').hidden=false;
+ $('msg').textContent='';$('banner').classList.remove('on');
+ [document.querySelector('h1').textContent,$('intro').innerHTML]=TITLE;$('go').textContent='出発！';
+}
+$('again').onclick=$('rreset').onclick=()=>{$('ask').hidden=false;$('askno').focus()};
+$('askno').onclick=()=>$('ask').hidden=true;
+$('askyes').onclick=()=>{$('ask').hidden=true;resetAll()};
 $('bossgo').onclick=()=>{resume=null;start(STAGES[picked].z1,true,true)};
 function hud(){$('dist').textContent=Math.max(0,Math.ceil(END-dist));$('time').textContent='★'+got+'　'+t.toFixed(0);
  $('fill').style.width=Math.min(1,Math.hypot(tx,tz)/.75)*100+'%';$('fill').style.background=Math.hypot(tx,tz)>.48?'#ff6b6b':'#7fd8b8';
@@ -521,7 +540,7 @@ function hud(){$('dist').textContent=Math.max(0,Math.ceil(END-dist));$('time').t
 function end(win){
  state=win?'end':'lose';let h,body;(win?sfx.win:sfx.lose)();boost=0;
  if(rp){if(win)party();rp.wait=win?2.5:1.3;return}
- $('replay').hidden=$('again').hidden=false;played=stage;
+ $('replay').hidden=$('again').hidden=false;
  picked=stage;resume=null;
  if(win){
   if(practice){h='ボスをたおした！';body=`タイム ${t.toFixed(1)}秒 ／ 荷物 ${count}段<br>次はステージの最初から挑戦！`;$('go').textContent='出発！'}
@@ -637,7 +656,6 @@ function replayEnd(){
 }
 function rpLabels(){$('rcam').textContent='視点:'+CAMS[rp.cam];$('rspd').textContent=SPNAME[rp.spd];$('rloop').textContent=loopOn?'ループON':'ループOFF';$('rloop').setAttribute('aria-pressed',loopOn)}
 $('replay').onclick=replayStart;$('rend').onclick=()=>rp&&replayEnd();
-$('rreset').onclick=()=>{if(!rp)return;rp.i=-1;nextSeg();$('rreset').blur()}; // back to the start; view, speed and loop stay as chosen
 $('rcam').onclick=()=>{rp.cam=(rp.cam+1)%CAMS.length;rp.tri=null;rpLabels()};
 $('rloop').onclick=()=>{loopOn=!loopOn;rpLabels()};
 $('rspd').onclick=()=>{rp.spd=(rp.spd+1)%SPEEDS.length;rpLabels()};
