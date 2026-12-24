@@ -29,9 +29,9 @@ button[aria-pressed=true]{border-color:#ff8fab}
 #pad button{pointer-events:auto;width:56px;height:56px;border-radius:50%;font-size:22px;background:#fffd;touch-action:none}
 #bgm{right:88px!important}
 #mute,#bgm{position:fixed;top:68px;right:10px;border-radius:14px;padding:6px 10px;font-size:13px;z-index:2}
-#rp{position:fixed;left:0;right:0;bottom:18px;display:flex;gap:5px;justify-content:center;align-items:center;flex-wrap:wrap;padding:0 4px}
-#rp button{font-size:12px;min-height:44px;padding:5px 6px;white-space:nowrap}
-#rec{background:#e8394f;color:#fff;font-weight:800;font-size:13px;border-radius:12px;padding:8px;white-space:nowrap}
+#rp{position:fixed;left:0;right:0;bottom:18px;display:flex;gap:4px;justify-content:center;align-items:center;flex-wrap:wrap;padding:0 4px}
+#rp button{font-size:11px;min-height:44px;padding:5px 4px;white-space:nowrap}
+#rec{background:#e8394f;color:#fff;font-weight:800;font-size:11px;border-radius:12px;padding:8px 5px;white-space:nowrap}
 #boss{position:fixed;top:68px;left:10px;width:min(230px,calc(100vw - 195px));color:#fff;font-weight:800;font-size:13px;text-shadow:0 1px 3px #000;pointer-events:none}
 #boss div{height:14px;border:2px solid #fff;border-radius:9px;overflow:hidden;background:#0006;margin-top:3px}
 #bhp{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ffd21f,#ff4d3d);transition:width .3s}
@@ -61,7 +61,7 @@ select{font:inherit;font-size:14px;font-weight:700;color:inherit;min-width:0;fle
 <div id="boss" hidden><span id="bname"></span><div><i id="bhp"></i></div></div><div id="banner"></div><div id="msg"></div>
 <button id="mute"></button><button id="bgm"></button>
 <div id="pad" hidden><div id="slide" aria-hidden="true"><span>◀　　▶</span><i id="knob"></i></div><div><button id="J" aria-label="ジャンプ">跳</button><button id="B" aria-label="ブレーキ">止</button><button id="A" aria-label="アクセル">進</button></div></div>
-<div id="rp" hidden><span id="rec">REPLAY</span><button id="rcam"></button><button id="rspd"></button><button id="rloop"></button><button id="rend">終わる</button></div>
+<div id="rp" hidden><span id="rec">REPLAY</span><button id="rreset" aria-label="リプレイを最初から">RESET</button><button id="rcam"></button><button id="rspd"></button><button id="rloop"></button><button id="rend">終わる</button></div>
 <div id="ed" hidden><div id="cap"><p id="ctext"></p><small id="chint">タップで次へ</small></div><button id="cskip">とばす</button></div>
 <div id="panel"><div class="card">
 <h1>おとどけ軽！</h1>
@@ -634,6 +634,7 @@ function replayEnd(){
 }
 function rpLabels(){$('rcam').textContent='視点:'+CAMS[rp.cam];$('rspd').textContent=SPNAME[rp.spd];$('rloop').textContent=loopOn?'ループON':'ループOFF';$('rloop').setAttribute('aria-pressed',loopOn)}
 $('replay').onclick=replayStart;$('rend').onclick=()=>rp&&replayEnd();
+$('rreset').onclick=()=>{if(!rp)return;rp.i=-1;nextSeg();$('rreset').blur()}; // back to the start; view, speed and loop stay as chosen
 $('rcam').onclick=()=>{rp.cam=(rp.cam+1)%CAMS.length;rp.tri=null;rpLabels()};
 $('rloop').onclick=()=>{loopOn=!loopOn;rpLabels()};
 $('rspd').onclick=()=>{rp.spd=(rp.spd+1)%SPEEDS.length;rpLabels()};
