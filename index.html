@@ -72,7 +72,7 @@ select{font:inherit;font-size:14px;font-weight:700;color:inherit;min-width:0;fle
 <div class="row" id="stages"></div>
 <p id="sinfo"></p>
 <div class="row" id="ends" hidden></div>
-<div class="row"><button id="go">出発！</button><button id="bossgo">ボスだけ</button><button id="replay" hidden>リプレイ</button></div>
+<div class="row"><button id="go">出発！</button><button id="bossgo">ボスだけ</button><button id="replay" hidden>リプレイ</button><button id="again" hidden aria-label="いまのステージを最初からやり直す">RESET</button></div>
 
 <p>キー: ← → 左右、↑ 加速、↓ ブレーキ、スペース ジャンプ<br>スマホ: 左下のスライダーと右下のボタン</p>
 </div></div>
@@ -505,11 +505,14 @@ function start(from=0,fresh=false,prac=false){
 }
 let toEnding=0;
 function menu(){endsRow(); // stage buttons; choosing one drops any half-finished run
- $('stages').replaceChildren(...STAGES.map((g,i)=>{const b=document.createElement('button');b.textContent=(i+1)+(bestOf(i)?'★':'');b.ariaLabel=`ステージ${i+1} ${g.name}`;b.setAttribute('aria-pressed',i===picked);b.onclick=()=>{picked=i;resume=null;$('go').textContent='出発！';menu()};return b}));
+ $('stages').replaceChildren(...STAGES.map((g,i)=>{const b=document.createElement('button');b.textContent=(i+1)+(bestOf(i)?'★':'');b.ariaLabel=`ステージ${i+1} ${g.name}`;b.setAttribute('aria-pressed',i===picked);b.onclick=()=>{picked=i;resume=null;$('again').hidden=true;$('go').textContent='出発！';menu()};return b}));
  $('sinfo').innerHTML=`ステージ${picked+1}：${STAGES[picked].name}<br>ボス：${ZONES[STAGES[picked].z1].name}　難しさ ${'●'.repeat(picked+1)}${'○'.repeat(4-picked)}`;
 }
 addEventListener('pointerdown',()=>audio(),{once:true});
 $('go').onclick=()=>resume===null?start(STAGES[picked].z0,true):start(resume);
+// RESET: the stage just played once more from its start, whether it was cleared or lost (boss practice: the boss again)
+let played=0;
+$('again').onclick=()=>{resume=null;picked=played;$('go').textContent='出発！';menu();start(practice?STAGES[played].z1:STAGES[played].z0,true,practice)};
 $('bossgo').onclick=()=>{resume=null;start(STAGES[picked].z1,true,true)};
 function hud(){$('dist').textContent=Math.max(0,Math.ceil(END-dist));$('time').textContent='★'+got+'　'+t.toFixed(0);
  $('fill').style.width=Math.min(1,Math.hypot(tx,tz)/.75)*100+'%';$('fill').style.background=Math.hypot(tx,tz)>.48?'#ff6b6b':'#7fd8b8';
@@ -518,7 +521,7 @@ function hud(){$('dist').textContent=Math.max(0,Math.ceil(END-dist));$('time').t
 function end(win){
  state=win?'end':'lose';let h,body;(win?sfx.win:sfx.lose)();boost=0;
  if(rp){if(win)party();rp.wait=win?2.5:1.3;return}
- $('replay').hidden=false;
+ $('replay').hidden=$('again').hidden=false;played=stage;
  picked=stage;resume=null;
  if(win){
   if(practice){h='ボスをたおした！';body=`タイム ${t.toFixed(1)}秒 ／ 荷物 ${count}段<br>次はステージの最初から挑戦！`;$('go').textContent='出発！'}
